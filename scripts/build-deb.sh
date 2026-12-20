@@ -34,6 +34,7 @@ Version: $version
 Conflicts: sokmo-helper
 Replaces: sokmo-helper
 Architecture: $arch
+Depends: nftables
 Maintainer: Sokmo <apt@sokmo.io>
 Section: admin
 Priority: optional
