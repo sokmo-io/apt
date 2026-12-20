@@ -99,6 +99,10 @@
             code {
                 color: var(--fg);
             }
+            .code pre {
+                border: 0;
+                border-radius: 0;
+            }
             pre {
                 margin: 0;
                 padding: 14px 16px;
@@ -126,6 +130,47 @@
             a {
                 color: var(--accent);
                 text-underline-offset: 3px;
+            }
+            .code {
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                overflow: hidden;
+            }
+            .code-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 6px 8px 6px 14px;
+                background: var(--panel);
+                border-bottom: 1px solid var(--line);
+                font: 500 12px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+                color: var(--muted);
+            }
+            .copy {
+                font: 500 12px/1 ui-sans-serif, system-ui, sans-serif;
+                color: var(--fg-2);
+                background: transparent;
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                padding: 6px 9px;
+                cursor: pointer;
+            }
+            .copy:hover {
+                color: var(--fg);
+            }
+            pre .c {
+                color: var(--fg);
+                font-weight: 600;
+            }
+            pre .f,
+            pre .o {
+                color: var(--muted);
+            }
+            pre .s {
+                color: var(--accent);
+            }
+            pre .p {
+                color: var(--fg-2);
             }
             footer {
                 margin-top: 28px;
@@ -196,14 +241,17 @@
             <section>
                 <h2>Add it by hand</h2>
                 <p>Check the fingerprint before you trust the key. <code>signed-by</code> limits it to this repository.</p>
-                <pre><code>curl -fsSL https://apt.sokmo.io/sokmo-archive-keyring.gpg -o /tmp/sokmo.gpg
-gpg --show-keys --with-colons /tmp/sokmo.gpg \
-  | grep -q '^fpr:::::::::8597670E85292A56A2DAFC9F4B466E8DF9B596A7:' \
-  || { echo 'Unexpected key'; exit 1; }
-install -m 0644 /tmp/sokmo.gpg /usr/share/keyrings/sokmo-archive-keyring.gpg
-echo 'deb [signed-by=/usr/share/keyrings/sokmo-archive-keyring.gpg] https://apt.sokmo.io stable main' \
-  &gt; /etc/apt/sources.list.d/sokmo.list
-apt-get update &amp;&amp; apt-get install sokmo-agent</code></pre>
+                <div class="code">
+                    <div class="code-head"><span>bash</span><button type="button" class="copy" data-copy>Copy</button></div>
+                    <pre><code id="manual"><span class="c">curl</span> <span class="f">-fsSL</span> <span class="p">https://apt.sokmo.io/sokmo-archive-keyring.gpg</span> <span class="f">-o</span> <span class="p">/tmp/sokmo.gpg</span>
+<span class="c">gpg</span> <span class="f">--show-keys</span> <span class="f">--with-colons</span> <span class="p">/tmp/sokmo.gpg</span> <span class="o">\</span>
+  <span class="o">|</span> <span class="c">grep</span> <span class="f">-q</span> <span class="s">'^fpr:::::::::8597670E85292A56A2DAFC9F4B466E8DF9B596A7:'</span> <span class="o">\</span>
+  <span class="o">||</span> { <span class="c">echo</span> <span class="s">'Unexpected key'</span>; <span class="c">exit</span> 1; }
+<span class="c">install</span> <span class="f">-m</span> 0644 <span class="p">/tmp/sokmo.gpg</span> <span class="p">/usr/share/keyrings/sokmo-archive-keyring.gpg</span>
+<span class="c">echo</span> <span class="s">'deb [signed-by=/usr/share/keyrings/sokmo-archive-keyring.gpg] https://apt.sokmo.io stable main'</span> <span class="o">\</span>
+  <span class="o">&gt;</span> <span class="p">/etc/apt/sources.list.d/sokmo.list</span>
+<span class="c">apt-get</span> update <span class="o">&amp;&amp;</span> <span class="c">apt-get</span> install sokmo-agent</code></pre>
+                </div>
             </section>
 
             <footer>
@@ -211,5 +259,17 @@ apt-get update &amp;&amp; apt-get install sokmo-agent</code></pre>
                 <a href="https://github.com/sokmo-io/apt">sokmo-io/apt</a>. Indexes are re-signed weekly and expire after 60 days.
             </footer>
         </main>
+        <script>
+            document.querySelector('[data-copy]').addEventListener('click', async (event) => {
+                const button = event.currentTarget;
+                try {
+                    await navigator.clipboard.writeText(document.getElementById('manual').textContent);
+                    button.textContent = 'Copied';
+                } catch {
+                    button.textContent = 'Select and copy';
+                }
+                setTimeout(() => (button.textContent = 'Copy'), 1600);
+            });
+        </script>
     </body>
 </html>
