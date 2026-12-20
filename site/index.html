@@ -177,16 +177,49 @@
                 font-size: 13px;
                 color: var(--muted);
             }
+            .fp {
+                display: grid;
+                grid-template-columns: repeat(10, max-content);
+                gap: 2px 8px;
+                font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+                font-size: 13px;
+            }
             @media (max-width: 520px) {
+                body {
+                    font-size: 14px;
+                }
                 main {
-                    padding-top: 36px;
+                    padding: 28px 16px 48px;
+                }
+                header {
+                    margin-bottom: 18px;
+                }
+                h1 {
+                    font-size: 19px;
+                }
+                section {
+                    padding: 14px 14px 16px;
+                    border-radius: 9px;
                 }
                 dl {
                     grid-template-columns: 1fr;
-                    gap: 2px;
+                    gap: 0;
                 }
-                dd {
-                    margin-bottom: 8px;
+                .fp {
+                    grid-template-columns: repeat(5, max-content);
+                    gap: 2px 10px;
+                }
+                dt {
+                    font-size: 12px;
+                    margin-top: 10px;
+                }
+                dt:first-child {
+                    margin-top: 0;
+                }
+                pre,
+                .code pre {
+                    padding: 12px 14px;
+                    font-size: 12px;
                 }
             }
         </style>
@@ -229,7 +262,7 @@
                     <dt>Type</dt>
                     <dd>ed25519, expires 2031-12-19</dd>
                     <dt>Fingerprint</dt>
-                    <dd class="mono">8597 670E 8529 2A56 A2DA FC9F 4B46 6E8D F9B5 96A7</dd>
+                    <dd class="fp" aria-label="8597 670E 8529 2A56 A2DA FC9F 4B46 6E8D F9B5 96A7"><span>8597</span><span>670E</span><span>8529</span><span>2A56</span><span>A2DA</span><span>FC9F</span><span>4B46</span><span>6E8D</span><span>F9B5</span><span>96A7</span></dd>
                     <dt>Download</dt>
                     <dd>
                         <a href="/sokmo-archive-keyring.gpg">sokmo-archive-keyring.gpg</a> ·
