@@ -1,0 +1,50 @@
+name: Resign
+
+# Signs fresh indexes every week. Each Release carries Valid-Until (60 days), so
+# apt refuses a stale index someone keeps serving; this keeps ours fresh.
+on:
+    schedule:
+        - cron: '17 3 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: publish
+    cancel-in-progress: false
+
+jobs:
+    resign:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        environment: apt
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Import the signing key
+              env:
+                  APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+                  APT_KEY_FINGERPRINT: ${{ vars.APT_KEY_FINGERPRINT }}
+              run: |
+                  printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+                  gpg --list-secret-keys --with-colons | grep -q "^fpr:::::::::$APT_KEY_FINGERPRINT:" ||
+                      { echo "::error::The signing key does not match APT_KEY_FINGERPRINT."; exit 1; }
+
+            - name: Sign fresh indexes
+              env:
+                  R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+                  R2_BUCKET: ${{ vars.R2_BUCKET }}
+                  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+                  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+                  APT_KEY_FINGERPRINT: ${{ vars.APT_KEY_FINGERPRINT }}
+              run: |
+                  mkdir -p none
+                  bash scripts/publish.sh none
+
+            - name: Check the published index
+              run: |
+                  sleep 5
+                  curl -fsS https://apt.sokmo.io/dists/stable/InRelease | grep '^Valid-Until: '

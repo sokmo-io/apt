@@ -11,6 +11,7 @@
 set -Eeuo pipefail
 
 new=$(cd "$1" && pwd)
+shopt -s nullglob
 : "${R2_ACCOUNT_ID:?}" "${R2_BUCKET:?}" "${APT_KEY_FINGERPRINT:?}"
 export AWS_DEFAULT_REGION=auto AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 s3() { aws s3 --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" "$@"; }
@@ -56,7 +57,16 @@ apt-ftparchive \
     -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
     -o APT::FTPArchive::Release::Components=main \
     -o APT::FTPArchive::Release::Description="Packages for servers managed by Sokmo" \
-    release "dists/$suite" >"dists/$suite/Release"
+    release "dists/$suite" >"dists/$suite/Release.unsigned"
+# Valid-Until: apt refuses indexes older than this, so whoever controls the bucket
+# or the CDN cannot keep serving an old signed index to hold back an update. The
+# Resign workflow signs fresh indexes every week, and sokmo-io/sokmo's CI fails
+# when fewer than 14 days are left, so an expiry cannot go unnoticed.
+valid_until=$(date -u -d '+60 days' '+%a, %d %b %Y %H:%M:%S UTC')
+awk -v v="$valid_until" '{ print } /^Date: / { print "Valid-Until: " v }' \
+    "dists/$suite/Release.unsigned" >"dists/$suite/Release"
+rm "dists/$suite/Release.unsigned"
+grep -q '^Valid-Until: ' "dists/$suite/Release" || { echo "::error::No Valid-Until in Release." >&2; exit 3; }
 gpg --batch --yes --local-user "$APT_KEY_FINGERPRINT" --clearsign -o "dists/$suite/InRelease" "dists/$suite/Release"
 gpg --batch --yes --local-user "$APT_KEY_FINGERPRINT" --armor --detach-sign -o "dists/$suite/Release.gpg" "dists/$suite/Release"
 gpg --export "$APT_KEY_FINGERPRINT" >sokmo-archive-keyring.gpg

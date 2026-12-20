@@ -38,7 +38,11 @@ apt-get update && apt-get install sokmo-helper
 
 ## Publishing
 
-The **Publish** workflow runs only by hand (Actions → Publish → Run workflow). It builds `sokmo-helper` from `sokmo-io/sokmo` at the ref you give, packs it for both architectures, adds it to `pool/`, and re-signs the indexes in `dists/stable/`.
+The **Publish** workflow runs only by hand (Actions → Publish → Run workflow) and only from a `helper-vX.Y.Z` tag of `sokmo-io/sokmo` whose `crates/sokmo-helper` version matches. It builds `sokmo-helper`, packs it for both architectures, adds it to `pool/`, and re-signs the indexes in `dists/stable/`. Its actions are pinned to commits.
+
+The indexes carry `Valid-Until` (60 days), so apt refuses an old index that someone keeps serving. The **Resign** workflow signs fresh ones every Monday, and `sokmo-io/sokmo`'s CI fails when fewer than 14 days are left, so a stopped schedule (GitHub pauses them in quiet repositories) cannot let the index expire unnoticed.
+
+Each package carries its `postinst` from the same `sokmo-io/sokmo` commit (`crates/sokmo-helper/debian/`). It runs `sokmo-helper configure`, which writes the sshd rule, sudoers and key directories that helper version needs, so an upgrade brings its settings with it on every server.
 
 A published file never changes. Publishing a version that already exists with other contents fails: raise the version in `crates/sokmo-helper/Cargo.toml` first.
 
