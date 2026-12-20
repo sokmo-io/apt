@@ -1,6 +1,6 @@
 name: Publish
 
-# Builds sokmo-helper from a release tag of sokmo-io/sokmo (helper-vX.Y.Z), packs
+# Builds sokmo-agent from a release tag of sokmo-io/sokmo (agent-vX.Y.Z), packs
 # it for amd64 and arm64, and publishes it to apt.sokmo.io. Runs only by hand, so
 # nothing a stranger can trigger (a pull request, a fork) ever reaches the
 # secrets. Actions are pinned to commits: this output is signed and runs as root
@@ -9,7 +9,7 @@ on:
     workflow_dispatch:
         inputs:
             tag:
-                description: 'sokmo-io/sokmo tag to build, such as helper-v0.3.0'
+                description: 'sokmo-io/sokmo tag to build, such as agent-v0.4.0'
                 required: true
 
 permissions:
@@ -36,8 +36,8 @@ jobs:
               env:
                   TAG: ${{ inputs.tag }}
               run: |
-                  [[ $TAG =~ ^helper-v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
-                      { echo "::error::Publish only from a helper-vX.Y.Z tag, not '$TAG'."; exit 1; }
+                  [[ $TAG =~ ^agent-v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+                      { echo "::error::Publish only from an agent-vX.Y.Z tag, not '$TAG'."; exit 1; }
 
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -54,9 +54,9 @@ jobs:
 
             - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
-            - name: Build the helper
+            - name: Build the agent
               working-directory: src
-              run: cargo build --release --locked -p sokmo-helper
+              run: cargo build --release --locked -p sokmo-agent
 
             - name: Pack the .deb
               env:
@@ -64,11 +64,11 @@ jobs:
                   ARCH: ${{ matrix.arch }}
               run: |
                   version=$(cargo metadata --manifest-path src/Cargo.toml --no-deps --format-version 1 |
-                      jq -r '.packages[] | select(.name == "sokmo-helper") | .version')
-                  [[ "helper-v$version" == "$TAG" ]] ||
-                      { echo "::error::The tag says $TAG but crates/sokmo-helper is $version."; exit 1; }
-                  bash scripts/build-deb.sh src/target/release/sokmo-helper "$version" "$ARCH" out \
-                      src/crates/sokmo-helper/debian
+                      jq -r '.packages[] | select(.name == "sokmo-agent") | .version')
+                  [[ "agent-v$version" == "$TAG" ]] ||
+                      { echo "::error::The tag says $TAG but crates/sokmo-agent is $version."; exit 1; }
+                  bash scripts/build-deb.sh src/target/release/sokmo-agent "$version" "$ARCH" out \
+                      src/crates/sokmo-agent/debian
                   dpkg-deb --info out/*.deb
                   dpkg-deb --info out/*.deb postinst >/dev/null ||
                       { echo "::error::The package has no postinst."; exit 1; }

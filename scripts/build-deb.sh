@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Packs a built sokmo-helper binary into a .deb.
+# Packs a built sokmo-agent binary into a .deb.
 #
 # Usage: build-deb.sh <binary> <version> <amd64|arm64> <out-dir> [<maintainer-scripts-dir>]
-# The package installs /usr/sbin/sokmo-helper, owned by root, mode 0755. The
+# The package installs /usr/sbin/sokmo-agent, owned by root, mode 0755. The
 # optional directory holds postinst/postrm from the same sokmo commit as the
-# binary (crates/sokmo-helper/debian), so scripts and binary always match.
+# binary (crates/sokmo-agent/debian), so scripts and binary always match.
 set -Eeuo pipefail
 
 binary=$1 version=$2 arch=$3 out=$4 scripts=${5:-}
@@ -14,10 +14,10 @@ binary=$1 version=$2 arch=$3 out=$4 scripts=${5:-}
 
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
-install -D -m 0755 "$binary" "$root/usr/sbin/sokmo-helper"
+install -D -m 0755 "$binary" "$root/usr/sbin/sokmo-agent"
 install -d -m 0755 "$root/DEBIAN"
 if [[ -n $scripts ]]; then
-    # Without postinst an upgrade would skip `sokmo-helper configure` on every server.
+    # Without postinst an upgrade would skip `sokmo-agent configure` on every server.
     [[ -f $scripts/postinst && ! -L $scripts/postinst ]] ||
         { echo "No postinst in $scripts: refusing to build a package that skips configure." >&2; exit 2; }
     for name in preinst postinst prerm postrm; do
@@ -29,22 +29,24 @@ if [[ -n $scripts ]]; then
 fi
 size=$(du -k -s "$root/usr" | cut -f1)
 cat >"$root/DEBIAN/control" <<CONTROL
-Package: sokmo-helper
+Package: sokmo-agent
 Version: $version
+Conflicts: sokmo-helper
+Replaces: sokmo-helper
 Architecture: $arch
 Maintainer: Sokmo <apt@sokmo.io>
 Section: admin
 Priority: optional
 Installed-Size: $size
 Homepage: https://sokmo.io
-Description: Root helper for servers managed by Sokmo
- The only program the sokmo-agent user may run as root. It installs and
+Description: The Sokmo agent: the root program on servers managed by Sokmo
+ The only program the sokmo account may run as root. It installs and
  controls each site's systemd units, Caddy block and cron entry from
  templates built into it, after checking every request against a
  root-owned registry of the sites on this server.
 CONTROL
 
 mkdir -p "$out"
-deb="$out/sokmo-helper_${version}_${arch}.deb"
+deb="$out/sokmo-agent_${version}_${arch}.deb"
 dpkg-deb --root-owner-group -Zxz --build "$root" "$deb" >/dev/null
 echo "$deb"

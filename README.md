@@ -8,7 +8,7 @@ Sokmo adds this repository to a server when it provisions it, so you never need 
 
 | Package | What it is |
 |---|---|
-| `sokmo-helper` | The only program the `sokmo-agent` user may run as root. It installs and controls each site's systemd units, Caddy block and cron entry from templates built into it, after checking every request against a root-owned registry of the sites on the server. |
+| `sokmo-agent` | The only program the `sokmo` account may run as root. It installs and controls each site's systemd units, Caddy block and cron entry from templates built into it, after checking every request against a root-owned registry of the sites on the server. |
 
 Builds for Ubuntu 24.04 on `amd64` and `arm64`.
 
@@ -31,19 +31,19 @@ gpg --show-keys --with-colons /tmp/sokmo.gpg | grep -q '^fpr:::::::::8597670E852
 install -m 0644 /tmp/sokmo.gpg /usr/share/keyrings/sokmo-archive-keyring.gpg
 echo 'deb [signed-by=/usr/share/keyrings/sokmo-archive-keyring.gpg] https://apt.sokmo.io stable main' \
     > /etc/apt/sources.list.d/sokmo.list
-apt-get update && apt-get install sokmo-helper
+apt-get update && apt-get install sokmo-agent
 ```
 
 `signed-by` limits this key to this repository, so it can never vouch for packages from Ubuntu or anywhere else.
 
 ## Publishing
 
-The **Publish** workflow runs only by hand (Actions → Publish → Run workflow) and only from a `helper-vX.Y.Z` tag of `sokmo-io/sokmo` whose `crates/sokmo-helper` version matches. It builds `sokmo-helper`, packs it for both architectures, adds it to `pool/`, and re-signs the indexes in `dists/stable/`. Its actions are pinned to commits.
+The **Publish** workflow runs only by hand (Actions → Publish → Run workflow) and only from an `agent-vX.Y.Z` tag of `sokmo-io/sokmo` whose `crates/sokmo-agent` version matches. It builds `sokmo-agent`, packs it for both architectures, adds it to `pool/`, and re-signs the indexes in `dists/stable/`. Its actions are pinned to commits.
 
 The indexes carry `Valid-Until` (60 days), so apt refuses an old index that someone keeps serving. The **Resign** workflow signs fresh ones every Monday, and `sokmo-io/sokmo`'s CI fails when fewer than 14 days are left, so a stopped schedule (GitHub pauses them in quiet repositories) cannot let the index expire unnoticed.
 
-Each package carries its `postinst` from the same `sokmo-io/sokmo` commit (`crates/sokmo-helper/debian/`). It runs `sokmo-helper configure`, which writes the sshd rule, sudoers and key directories that helper version needs, so an upgrade brings its settings with it on every server.
+Each package carries its `postinst` from the same `sokmo-io/sokmo` commit (`crates/sokmo-agent/debian/`). It runs `sokmo-agent configure`, which writes the sshd rule, sudoers and key directories that agent version needs, so an upgrade brings its settings with it on every server.
 
-A published file never changes. Publishing a version that already exists with other contents fails: raise the version in `crates/sokmo-helper/Cargo.toml` first.
+A published file never changes. Publishing a version that already exists with other contents fails: raise the version in `crates/sokmo-agent/Cargo.toml` first.
 
 Behind the domain is a Cloudflare R2 bucket. Packages are cached at the edge for 30 days and the indexes for 5 minutes.
