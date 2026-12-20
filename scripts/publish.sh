@@ -74,8 +74,12 @@ gpg --armor --export "$APT_KEY_FINGERPRINT" >sokmo-archive-keyring.asc
 
 # Packages first, then the indexes that point at them, so a server never
 # sees an index that names a file not uploaded yet.
-s3 sync --only-show-errors --size-only pool "$bucket/pool"
-s3 cp --only-show-errors --recursive dists "$bucket/dists"
-s3 cp --only-show-errors sokmo-archive-keyring.gpg "$bucket/sokmo-archive-keyring.gpg"
-s3 cp --only-show-errors sokmo-archive-keyring.asc "$bucket/sokmo-archive-keyring.asc"
+# Cache-Control tells the CDN how long to keep each file: a package never
+# changes, so it can stay a year; the indexes change on every publish, so
+# servers see a new version within a minute instead of whenever the edge
+# copy happens to expire.
+s3 sync --only-show-errors --size-only --cache-control 'public, max-age=31536000, immutable' pool "$bucket/pool"
+s3 cp --only-show-errors --recursive --cache-control 'public, max-age=60' dists "$bucket/dists"
+s3 cp --only-show-errors --cache-control 'public, max-age=3600' sokmo-archive-keyring.gpg "$bucket/sokmo-archive-keyring.gpg"
+s3 cp --only-show-errors --cache-control 'public, max-age=3600' sokmo-archive-keyring.asc "$bucket/sokmo-archive-keyring.asc"
 echo "Published $added new package(s) to $suite."
