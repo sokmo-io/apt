@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Sokmo APT repository</title>
+        <meta name="description" content="Signed Debian packages for servers managed by Sokmo." />
+        <link
+            rel="icon"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23028779' d='M11 21A18 18 0 0 1 47 21Z'/%3E%3Cpath fill='%23028779' d='M1 27H37A18 18 0 0 1 1 27Z'/%3E%3C/svg%3E"
+        />
+        <style>
+            :root {
+                color-scheme: light dark;
+                --bg: #f6f7f8;
+                --panel: #ffffff;
+                --line: #e3e5e8;
+                --fg: #17181a;
+                --fg-2: #3d4147;
+                --muted: #6b7079;
+                --accent: #028779;
+                --code: #f1f3f5;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --bg: #0b0c0e;
+                    --panel: #111215;
+                    --line: #24262b;
+                    --fg: #eceef1;
+                    --fg-2: #c3c7cf;
+                    --muted: #8a909a;
+                    --accent: #2bccb4;
+                    --code: #17191d;
+                }
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--fg-2);
+                font:
+                    15px/1.6 ui-sans-serif,
+                    system-ui,
+                    -apple-system,
+                    "Segoe UI",
+                    sans-serif;
+            }
+            main {
+                max-width: 720px;
+                margin: 0 auto;
+                padding: 56px 20px 64px;
+            }
+            header {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 28px;
+            }
+            header svg {
+                width: 30px;
+                height: 30px;
+                fill: var(--accent);
+                flex: none;
+            }
+            h1 {
+                margin: 0;
+                font-size: 22px;
+                line-height: 1.25;
+                letter-spacing: -0.01em;
+                color: var(--fg);
+            }
+            h2 {
+                margin: 0 0 8px;
+                font-size: 13px;
+                font-weight: 600;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--muted);
+            }
+            p {
+                margin: 0 0 12px;
+            }
+            section {
+                background: var(--panel);
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                padding: 18px 20px;
+                margin-top: 14px;
+            }
+            code,
+            pre,
+            .mono {
+                font-family:
+                    ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+                font-size: 13px;
+            }
+            code {
+                color: var(--fg);
+            }
+            pre {
+                margin: 0;
+                padding: 14px 16px;
+                background: var(--code);
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                overflow-x: auto;
+                line-height: 1.55;
+                color: var(--fg);
+            }
+            dl {
+                display: grid;
+                grid-template-columns: max-content 1fr;
+                gap: 6px 18px;
+                margin: 0;
+            }
+            dt {
+                color: var(--muted);
+            }
+            dd {
+                margin: 0;
+                color: var(--fg);
+                overflow-wrap: anywhere;
+            }
+            a {
+                color: var(--accent);
+                text-underline-offset: 3px;
+            }
+            footer {
+                margin-top: 28px;
+                font-size: 13px;
+                color: var(--muted);
+            }
+            @media (max-width: 520px) {
+                main {
+                    padding-top: 36px;
+                }
+                dl {
+                    grid-template-columns: 1fr;
+                    gap: 2px;
+                }
+                dd {
+                    margin-bottom: 8px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                    <path d="M11 21A18 18 0 0 1 47 21Z" />
+                    <path d="M1 27H37A18 18 0 0 1 1 27Z" />
+                </svg>
+                <h1>Sokmo APT repository</h1>
+            </header>
+
+            <p>
+                Signed packages for servers managed by
+                Sokmo, the open-source panel for Laravel apps. Sokmo adds this
+                repository to each server it sets up, so there is nothing to do here by hand. This page is for checking what it
+                does.
+            </p>
+
+            <section>
+                <h2>Packages</h2>
+                <dl>
+                    <dt class="mono">sokmo-agent</dt>
+                    <dd>
+                        The only program the panel's <code>sokmo</code> account may run as root. It sets up each site's services,
+                        Caddy block and database from templates built into it, after checking every request.
+                    </dd>
+                    <dt>Builds</dt>
+                    <dd>Ubuntu 24.04, <code>amd64</code> and <code>arm64</code></dd>
+                </dl>
+            </section>
+
+            <section>
+                <h2>Signing key</h2>
+                <dl>
+                    <dt>Name</dt>
+                    <dd>Sokmo APT Signing Key &lt;apt@sokmo.io&gt;</dd>
+                    <dt>Type</dt>
+                    <dd>ed25519, expires 2031-12-19</dd>
+                    <dt>Fingerprint</dt>
+                    <dd class="mono">8597 670E 8529 2A56 A2DA FC9F 4B46 6E8D F9B5 96A7</dd>
+                    <dt>Download</dt>
+                    <dd>
+                        <a href="/sokmo-archive-keyring.gpg">sokmo-archive-keyring.gpg</a> ·
+                        <a href="/sokmo-archive-keyring.asc">.asc</a>
+                    </dd>
+                </dl>
+            </section>
+
+            <section>
+                <h2>Add it by hand</h2>
+                <p>Check the fingerprint before you trust the key. <code>signed-by</code> limits it to this repository.</p>
+                <pre><code>curl -fsSL https://apt.sokmo.io/sokmo-archive-keyring.gpg -o /tmp/sokmo.gpg
+gpg --show-keys --with-colons /tmp/sokmo.gpg \
+  | grep -q '^fpr:::::::::8597670E85292A56A2DAFC9F4B466E8DF9B596A7:' \
+  || { echo 'Unexpected key'; exit 1; }
+install -m 0644 /tmp/sokmo.gpg /usr/share/keyrings/sokmo-archive-keyring.gpg
+echo 'deb [signed-by=/usr/share/keyrings/sokmo-archive-keyring.gpg] https://apt.sokmo.io stable main' \
+  &gt; /etc/apt/sources.list.d/sokmo.list
+apt-get update &amp;&amp; apt-get install sokmo-agent</code></pre>
+            </section>
+
+            <footer>
+                Built and signed by GitHub Actions in
+                <a href="https://github.com/sokmo-io/apt">sokmo-io/apt</a>. Indexes are re-signed weekly and expire after 60 days.
+            </footer>
+        </main>
+    </body>
+</html>
