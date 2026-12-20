@@ -10,7 +10,7 @@
 # Bump the version instead.
 set -Eeuo pipefail
 
-new=$1
+new=$(cd "$1" && pwd)
 : "${R2_ACCOUNT_ID:?}" "${R2_BUCKET:?}" "${APT_KEY_FINGERPRINT:?}"
 export AWS_DEFAULT_REGION=auto AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 s3() { aws s3 --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" "$@"; }
