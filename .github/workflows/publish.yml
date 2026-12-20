@@ -1,0 +1,105 @@
+name: Publish
+
+# Builds sokmo-helper from sokmo-io/sokmo at the given ref, packs it for amd64
+# and arm64, and publishes it to apt.sokmo.io. Runs only by hand, so nothing a
+# stranger can trigger (a pull request, a fork) ever reaches the secrets.
+on:
+    workflow_dispatch:
+        inputs:
+            ref:
+                description: 'sokmo-io/sokmo tag, branch or commit to build'
+                required: true
+                default: main
+
+permissions:
+    contents: read
+
+concurrency:
+    group: publish
+    cancel-in-progress: false
+
+jobs:
+    build:
+        name: Build (${{ matrix.arch }})
+        strategy:
+            matrix:
+                include:
+                    - arch: amd64
+                      runner: ubuntu-24.04
+                    - arch: arm64
+                      runner: ubuntu-24.04-arm
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  persist-credentials: false
+
+            - name: Check out sokmo
+              uses: actions/checkout@v5
+              with:
+                  repository: sokmo-io/sokmo
+                  ref: ${{ inputs.ref }}
+                  ssh-key: ${{ secrets.SOKMO_DEPLOY_KEY }}
+                  persist-credentials: false
+                  path: src
+
+            - uses: dtolnay/rust-toolchain@stable
+
+            - name: Build the helper
+              working-directory: src
+              run: cargo build --release --locked -p sokmo-helper
+
+            - name: Pack the .deb
+              run: |
+                  version=$(cargo metadata --manifest-path src/Cargo.toml --no-deps --format-version 1 |
+                      jq -r '.packages[] | select(.name == "sokmo-helper") | .version')
+                  bash scripts/build-deb.sh src/target/release/sokmo-helper "$version" ${{ matrix.arch }} out
+                  dpkg-deb --info out/*.deb
+
+            - uses: actions/upload-artifact@v5
+              with:
+                  name: deb-${{ matrix.arch }}
+                  path: out/*.deb
+                  if-no-files-found: error
+
+    publish:
+        name: Publish to apt.sokmo.io
+        needs: build
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        environment: apt
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  persist-credentials: false
+
+            - uses: actions/download-artifact@v5
+              with:
+                  pattern: deb-*
+                  merge-multiple: true
+                  path: debs
+
+            - name: Import the signing key
+              env:
+                  APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+                  APT_KEY_FINGERPRINT: ${{ vars.APT_KEY_FINGERPRINT }}
+              run: |
+                  printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+                  gpg --list-secret-keys --with-colons | grep -q "^fpr:::::::::$APT_KEY_FINGERPRINT:" ||
+                      { echo "::error::The signing key does not match APT_KEY_FINGERPRINT."; exit 1; }
+
+            - name: Publish
+              env:
+                  R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+                  R2_BUCKET: ${{ vars.R2_BUCKET }}
+                  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+                  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+                  APT_KEY_FINGERPRINT: ${{ vars.APT_KEY_FINGERPRINT }}
+              run: bash scripts/publish.sh debs
+
+            - name: Check the published repository
+              run: |
+                  sleep 5
+                  curl -fsS https://apt.sokmo.io/dists/stable/InRelease | head -n 5
+                  curl -fsS -o /dev/null -w 'keyring: %{http_code}\n' https://apt.sokmo.io/sokmo-archive-keyring.gpg

@@ -1,0 +1,45 @@
+# Sokmo APT repository
+
+Signed Debian packages for servers managed by [Sokmo](https://sokmo.io), published at **https://apt.sokmo.io**.
+
+Sokmo adds this repository to a server when it provisions it, so you never need to do it by hand. This page is for checking what it does.
+
+## Packages
+
+| Package | What it is |
+|---|---|
+| `sokmo-helper` | The only program the `sokmo-agent` user may run as root. It installs and controls each site's systemd units, Caddy block and cron entry from templates built into it, after checking every request against a root-owned registry of the sites on the server. |
+
+Builds for Ubuntu 24.04 on `amd64` and `arm64`.
+
+## Signing key
+
+```
+Sokmo APT Signing Key <apt@sokmo.io>
+ed25519, expires 2031-12-19
+Fingerprint: 8597 670E 8529 2A56 A2DA  FC9F 4B46 6E8D F9B5 96A7
+```
+
+The public key is in [`sokmo-archive-keyring.asc`](sokmo-archive-keyring.asc) and at https://apt.sokmo.io/sokmo-archive-keyring.gpg. Sokmo checks the fingerprint above before it trusts the key.
+
+## Adding the repository by hand
+
+```bash
+curl -fsSL https://apt.sokmo.io/sokmo-archive-keyring.gpg -o /tmp/sokmo.gpg
+gpg --show-keys --with-colons /tmp/sokmo.gpg | grep -q '^fpr:::::::::8597670E85292A56A2DAFC9F4B466E8DF9B596A7:' \
+    || { echo 'Unexpected key'; exit 1; }
+install -m 0644 /tmp/sokmo.gpg /usr/share/keyrings/sokmo-archive-keyring.gpg
+echo 'deb [signed-by=/usr/share/keyrings/sokmo-archive-keyring.gpg] https://apt.sokmo.io stable main' \
+    > /etc/apt/sources.list.d/sokmo.list
+apt-get update && apt-get install sokmo-helper
+```
+
+`signed-by` limits this key to this repository, so it can never vouch for packages from Ubuntu or anywhere else.
+
+## Publishing
+
+The **Publish** workflow runs only by hand (Actions → Publish → Run workflow). It builds `sokmo-helper` from `sokmo-io/sokmo` at the ref you give, packs it for both architectures, adds it to `pool/`, and re-signs the indexes in `dists/stable/`.
+
+A published file never changes. Publishing a version that already exists with other contents fails: raise the version in `crates/sokmo-helper/Cargo.toml` first.
+
+Behind the domain is a Cloudflare R2 bucket. Packages are cached at the edge for 30 days and the indexes for 5 minutes.
