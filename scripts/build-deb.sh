@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 # Packs a built sokmo-agent binary into a .deb.
 #
-# Usage: build-deb.sh <binary> <version> <amd64|arm64> <out-dir> [<maintainer-scripts-dir>]
-# The package installs /usr/sbin/sokmo-agent, owned by root, mode 0755. The
+# Usage: build-deb.sh <binary> <version> <amd64|arm64> <out-dir> <licences.txt> [<maintainer-scripts-dir>]
+# The package installs /usr/sbin/sokmo-agent, owned by root, mode 0755, and the
+# licences of everything in it as /usr/share/doc/sokmo-agent/copyright. The
 # optional directory holds postinst/postrm from the same sokmo commit as the
 # binary (crates/sokmo-agent/debian), so scripts and binary always match.
 set -Eeuo pipefail
 
-binary=$1 version=$2 arch=$3 out=$4 scripts=${5:-}
+binary=$1 version=$2 arch=$3 out=$4 licences=$5 scripts=${6:-}
 [[ -x $binary ]] || { echo "No executable at $binary" >&2; exit 2; }
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([~+][0-9A-Za-z.]+)?$ ]] || { echo "Bad version $version" >&2; exit 2; }
 [[ $arch == amd64 || $arch == arm64 ]] || { echo "Bad architecture $arch" >&2; exit 2; }
 
+[[ -s $licences ]] || { echo "No licences at $licences" >&2; exit 2; }
+
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 install -D -m 0755 "$binary" "$root/usr/sbin/sokmo-agent"
+install -D -m 0644 "$licences" "$root/usr/share/doc/sokmo-agent/copyright"
 install -d -m 0755 "$root/DEBIAN"
 if [[ -n $scripts ]]; then
     # Without postinst an upgrade would skip `sokmo-agent configure` on every server.
