@@ -40,6 +40,8 @@ apt-get update && apt-get install sokmo-agent
 
 The **Publish** workflow runs only by hand (Actions → Publish → Run workflow) and only from an `agent-vX.Y.Z` tag of `sokmo-io/sokmo` whose `crates/sokmo-agent` version matches. It builds `sokmo-agent`, packs it for both architectures, adds it to `pool/`, and re-signs the indexes in `dists/stable/`. Its actions are pinned to commits.
 
+Every published version also gets a release on [sokmo-io/sokmo](https://github.com/sokmo-io/sokmo/releases) from the same tag, right after this workflow, with the notes of that version from `CHANGELOG.md`. Until the panel has a release, create it with `--latest`, so the newest version there is the newest version here; after that with `--latest=false`. `scripts/check-agent-release.sh` in `sokmo-io/sokmo` compares the two every day.
+
 The indexes carry `Valid-Until` (60 days), so apt refuses an old index that someone keeps serving. The **Resign** workflow signs fresh ones every Monday, and `sokmo-io/sokmo`'s CI fails when fewer than 14 days are left, so a stopped schedule (GitHub pauses them in quiet repositories) cannot let the index expire unnoticed.
 
 Each package carries its `postinst` from the same `sokmo-io/sokmo` commit (`crates/sokmo-agent/debian/`). It runs `sokmo-agent configure`, which writes the sshd rule, sudoers and key directories that agent version needs, so an upgrade brings its settings with it on every server.
