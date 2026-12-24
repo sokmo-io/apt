@@ -30,15 +30,28 @@ export SOKMO_AGENT_KEY SOKMO_APT_KEY SOKMO_SERVER_ROLE=app
 bash "$sokmo/ops/provision/03-sokmo-user.sh"
 bash "$sokmo/ops/provision/07-caddy.sh"
 if [[ $how == new ]]; then
-    # Step 8 finds the files of the new version in place and sets it up as its first one.
-    dpkg --unpack "$deb"
+    # Step 8 gets the package from apt. This folder offers it in the place of apt.sokmo.io.
+    offer=/srv/sokmo-trial
+    install -d "$offer"
+    install -m 0644 "$deb" "$offer/"
+    (cd "$offer" && dpkg-scanpackages . >Packages)
+    echo "deb [trusted=yes] file:$offer ./" >/etc/apt/sources.list.d/sokmo-trial.list
+    printf 'Package: sokmo-agent\nPin: version %s\nPin-Priority: 1000\n' "$version" >/etc/apt/preferences.d/0-sokmo-trial
+    apt-get update -q
     bash "$sokmo/ops/provision/08-agent.sh"
 else
+    # The steps before it make this folder, and the published version may still need that.
+    install -d -m 755 /run/sshd
     bash "$sokmo/ops/provision/08-agent.sh"
     before=$(dpkg-query -W -f='${Version}' sokmo-agent)
     echo "The published version is $before."
     dpkg --compare-versions "$before" le "$version" || fail "$version is older than the published $before."
     [[ $before != "$version" ]] || echo "::warning::$version is published already, so this is no update."
+    # A server that was started and that nobody has connected to yet does not have it.
+    if ! systemctl is-active -q ssh.service; then
+        rm -rf /run/sshd
+        echo "Nobody has connected to this machine yet."
+    fi
     dpkg --install "$deb"
 fi
 
