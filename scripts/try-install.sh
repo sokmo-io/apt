@@ -26,6 +26,11 @@ SOKMO_AGENT_KEY=$(cat "$work/key.pub")
 SOKMO_APT_KEY=$(cat "$here/sokmo-archive-keyring.asc")
 export SOKMO_AGENT_KEY SOKMO_APT_KEY SOKMO_SERVER_ROLE=app
 
+# Some machines of GitHub have a proxy of their own on port 443. Caddy serves nothing in this trial, so
+# the step may go on beside it.
+ss() { /usr/bin/ss "$@" | grep -v '"outbound-proxy"' || true; }
+export -f ss
+
 # The steps before it that the agent builds on: the login, and the web server with its folders.
 bash "$sokmo/ops/provision/03-sokmo-user.sh"
 bash "$sokmo/ops/provision/07-caddy.sh"
