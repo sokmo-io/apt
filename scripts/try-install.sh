@@ -26,6 +26,10 @@ SOKMO_AGENT_KEY=$(cat "$work/key.pub")
 SOKMO_APT_KEY=$(cat "$here/sokmo-archive-keyring.asc")
 export SOKMO_AGENT_KEY SOKMO_APT_KEY SOKMO_SERVER_ROLE=app
 
+# A machine of GitHub can have files that sudo complains about by itself. Only what is new counts.
+sudo_says() { visudo -c 2>&1 | grep -vxF '/etc/sudoers.d/sokmo: parsed OK' || true; }
+sudo_before=$(sudo_says)
+
 # Some machines of GitHub have a proxy of their own on port 443. Caddy serves nothing in this trial, so
 # the step may go on beside it.
 ss() { /usr/bin/ss "$@" | grep -v '"outbound-proxy"' || true; }
@@ -67,7 +71,9 @@ echo "$answer"
 [[ $(tail -n 1 <<<"$answer") == "sokmo-agent $version protocol "*" configured" ]] ||
     fail "The agent does not say that it is $version and configured."
 grep -qx 'tuning_errors=0' <<<"$answer" || fail "The agent reports tuning errors: $(cat /var/lib/sokmo/tuning.json 2>/dev/null)"
-visudo -cq || fail "sudo refuses its settings."
+visudo -cqOPf /etc/sudoers.d/sokmo || fail "sudo refuses the file of the package."
+if ! diff <(echo "$sudo_before") <(sudo_says); then fail "sudo says something else than before the install."; fi
+echo "sudo before and after: $sudo_before"
 /usr/sbin/sshd -t || fail "SSH refuses its settings."
 
 # The way the panel reaches it: this key, this account, and the one program it may start.
