@@ -12,7 +12,11 @@ how=$1 sokmo=$(cd "$2" && pwd) deb=$(realpath "$3")
 fail() { echo "::error::$*" >&2; exit 1; }
 [[ $EUID -eq 0 && ${CI:-} == true ]] || { echo "Run as root on a CI machine." >&2; exit 2; }
 [[ $how == new || $how == update ]] || { echo "Choose new or update." >&2; exit 2; }
-trap 'journalctl --no-pager -n 40 -u ssh -u "sokmo-*" || true' ERR
+logs() {
+    tail -n 40 /var/log/apt/term.log || true
+    journalctl --no-pager -n 40 -u ssh -u caddy -u "sokmo-*" || true
+}
+trap '[[ $? -eq 0 ]] || logs' EXIT
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 version=$(dpkg-deb -f "$deb" Version)
@@ -22,7 +26,9 @@ SOKMO_AGENT_KEY=$(cat "$work/key.pub")
 SOKMO_APT_KEY=$(cat "$here/sokmo-archive-keyring.asc")
 export SOKMO_AGENT_KEY SOKMO_APT_KEY SOKMO_SERVER_ROLE=app
 
+# The steps before it that the agent builds on: the login, and the web server with its folders.
 bash "$sokmo/ops/provision/03-sokmo-user.sh"
+bash "$sokmo/ops/provision/07-caddy.sh"
 if [[ $how == new ]]; then
     # Step 8 finds the files of the new version in place and sets it up as its first one.
     dpkg --unpack "$deb"
