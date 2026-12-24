@@ -1,10 +1,10 @@
 name: Publish
 
-# Builds sokmo-agent from a release tag of sokmo-io/sokmo (agent-vX.Y.Z), packs
-# it for amd64 and arm64, and publishes it to apt.sokmo.io. Runs only by hand, so
-# nothing a stranger can trigger (a pull request, a fork) ever reaches the
-# secrets. Actions are pinned to commits: this output is signed and runs as root
-# on every server.
+# Builds sokmo-agent from a release tag of sokmo-io/sokmo (agent-vX.Y.Z), installs
+# the packages on clean servers (build.yml), and only then publishes them to
+# apt.sokmo.io. Runs only by hand, so nothing a stranger can trigger (a pull
+# request, a fork) ever reaches the secrets. Actions are pinned to commits: this
+# output is signed and runs as root on every server.
 on:
     workflow_dispatch:
         inputs:
@@ -15,109 +15,33 @@ on:
 permissions:
     contents: read
 
+# "bash" by name also stops when a command inside a pipe fails.
+defaults:
+    run:
+        shell: bash
+
 concurrency:
     group: publish
     cancel-in-progress: false
 
 jobs:
-    # On its own, so the tool that collects the texts never runs beside the binary.
-    licences:
-        name: Licences
+    tag:
+        name: Check the tag
         runs-on: ubuntu-24.04
-        timeout-minutes: 20
+        timeout-minutes: 5
         steps:
-            - name: Check the tag
-              env:
+            - env:
                   TAG: ${{ inputs.tag }}
               run: |
                   [[ $TAG =~ ^agent-v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
                       { echo "::error::Publish only from an agent-vX.Y.Z tag, not '$TAG'."; exit 1; }
-
-            - name: Check out sokmo
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  repository: sokmo-io/sokmo
-                  ref: refs/tags/${{ inputs.tag }}
-                  persist-credentials: false
-
-            - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-
-            - name: Collect the licence texts
-              run: |
-                  cargo install --locked --version =0.9.3 --features cli cargo-about
-                  node scripts/licences.mjs agent agent.txt
-                  { echo 'The Sokmo agent, https://github.com/sokmo-io/sokmo'; echo; cat LICENSE; echo; cat agent.txt; } > licences.txt
-
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: licences
-                  path: licences.txt
-                  if-no-files-found: error
 
     build:
-        name: Build (${{ matrix.arch }})
-        needs: licences
-        strategy:
-            matrix:
-                include:
-                    - arch: amd64
-                      runner: ubuntu-24.04
-                    - arch: arm64
-                      runner: ubuntu-24.04-arm
-        runs-on: ${{ matrix.runner }}
-        timeout-minutes: 30
-        steps:
-            - name: Check the tag
-              env:
-                  TAG: ${{ inputs.tag }}
-              run: |
-                  [[ $TAG =~ ^agent-v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
-                      { echo "::error::Publish only from an agent-vX.Y.Z tag, not '$TAG'."; exit 1; }
-
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-
-            - name: Check out sokmo
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  repository: sokmo-io/sokmo
-                  ref: refs/tags/${{ inputs.tag }}
-                  ssh-key: ${{ secrets.SOKMO_DEPLOY_KEY }}
-                  persist-credentials: false
-                  path: src
-
-            - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-
-            - name: Build the agent
-              working-directory: src
-              run: cargo build --release --locked -p sokmo-agent
-
-            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-              with:
-                  name: licences
-                  path: licences
-
-            - name: Pack the .deb
-              env:
-                  TAG: ${{ inputs.tag }}
-                  ARCH: ${{ matrix.arch }}
-              run: |
-                  version=$(cargo metadata --manifest-path src/Cargo.toml --no-deps --format-version 1 |
-                      jq -r '.packages[] | select(.name == "sokmo-agent") | .version')
-                  [[ "agent-v$version" == "$TAG" ]] ||
-                      { echo "::error::The tag says $TAG but crates/sokmo-agent is $version."; exit 1; }
-                  bash scripts/build-deb.sh src/target/release/sokmo-agent "$version" "$ARCH" out \
-                      licences/licences.txt src/crates/sokmo-agent/debian
-                  dpkg-deb --info out/*.deb
-                  dpkg-deb --info out/*.deb postinst >/dev/null ||
-                      { echo "::error::The package has no postinst."; exit 1; }
-
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: deb-${{ matrix.arch }}
-                  path: out/*.deb
-                  if-no-files-found: error
+        name: Agent
+        needs: tag
+        uses: ./.github/workflows/build.yml
+        with:
+            ref: refs/tags/${{ inputs.tag }}
 
     publish:
         name: Publish to apt.sokmo.io
@@ -136,6 +60,16 @@ jobs:
                   merge-multiple: true
                   path: debs
 
+            - name: Look up the newest release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  newest=$(gh api --paginate 'repos/sokmo-io/sokmo/releases?per_page=100' \
+                      --jq '.[] | select(.draft or .prerelease | not) | .tag_name | select(startswith("agent-v")) | ltrimstr("agent-v")' |
+                      sort -V | tail -n 1)
+                  [[ $newest =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Found no release of the agent."; exit 1; }
+                  echo "NEWEST_RELEASE=$newest" >>"$GITHUB_ENV"
+
             - name: Import the signing key
               env:
                   APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
@@ -145,6 +79,7 @@ jobs:
                   gpg --list-secret-keys --with-colons | grep -q "^fpr:::::::::$APT_KEY_FINGERPRINT:" ||
                       { echo "::error::The signing key does not match APT_KEY_FINGERPRINT."; exit 1; }
 
+            # It refuses packages whose version is not the one of the tag.
             - name: Publish
               env:
                   R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
@@ -152,10 +87,10 @@ jobs:
                   AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
                   AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
                   APT_KEY_FINGERPRINT: ${{ vars.APT_KEY_FINGERPRINT }}
-              run: bash scripts/publish.sh debs
+                  TAG: ${{ inputs.tag }}
+              run: bash scripts/publish.sh add debs sokmo-agent "${TAG#agent-v}"
 
             - name: Check the published repository
-              run: |
-                  sleep 5
-                  curl -fsS https://apt.sokmo.io/dists/stable/InRelease | head -n 5
-                  curl -fsS -o /dev/null -w 'keyring: %{http_code}\n' https://apt.sokmo.io/sokmo-archive-keyring.gpg
+              env:
+                  TAG: ${{ inputs.tag }}
+              run: bash scripts/check-published.sh "${TAG#agent-v}"
