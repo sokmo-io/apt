@@ -18,11 +18,11 @@ cd "$work"
 gpg --batch --quiet --homedir "$work" --dearmor -o key.gpg "$here/sokmo-archive-keyring.asc"
 curl -fsS "$url/sokmo-archive-keyring.gpg" -o published.gpg
 cmp -s key.gpg published.gpg || fail "The published key is not the one in this repository."
-for try in {1..10}; do
+for try in {1..25}; do
     curl -fsS "$url/dists/stable/InRelease" -o InRelease
     [[ -n ${SIGNED_SUM:-} && $(sum_of InRelease) != "$SIGNED_SUM" ]] || break
-    [[ $try -lt 10 ]] || fail "Visitors still get another InRelease than the one that was just signed."
-    sleep "${WAIT:-20}" # The CDN keeps the old lists for a minute.
+    [[ $try -lt 25 ]] || fail "The lists are published, but after $((24 * ${WAIT:-20})) seconds visitors still get another InRelease."
+    sleep "${WAIT:-20}" # The CDN keeps the old lists for a minute, and some of its edges for four.
 done
 gpgv --keyring "$work/key.gpg" --output Release InRelease 2>gpgv.log || { cat gpgv.log >&2; fail "InRelease does not have our signature."; }
 until=$(sed -n 's/^Valid-Until: //p' Release)
