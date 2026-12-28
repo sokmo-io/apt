@@ -8,7 +8,7 @@ Sokmo adds this repository to a server when it provisions it, so you never need 
 
 | Package | What it is |
 |---|---|
-| `sokmo-agent` | The only program the `sokmo` account may run as root. It installs and controls each site's systemd units, Caddy block and cron entry from templates built into it, after checking every request against a root-owned registry of the sites on the server. |
+| `sokmo-agent` | The only program the `sokmo` account may run as root. It installs and controls each site's systemd units, scheduler timer and Nginx or Caddy configuration from templates built into it, and manages PHP, databases, Redis, backups and builds, after checking every request against a root-owned registry of the sites on the server. |
 
 For Ubuntu 24.04 and 26.04, on `amd64` and `arm64`.
 
